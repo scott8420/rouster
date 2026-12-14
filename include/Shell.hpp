@@ -85,6 +85,7 @@ public:
 private:
     // ── zones ──────────────────────────────────────────────────────────────
     void build_shell();                          // category: zone: window + header + body
+    int m_logged_w = 0, m_logged_h = 0;          // s021 log mode: the last window size logged
     void build_sidebar();                        // category: zone: brand + sections + module rows
     void build_pages();                          // category: zone: the module pages
     void build_scan_page();                      // category: zone: Smart Scan (s002; look s005)

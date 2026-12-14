@@ -19,6 +19,31 @@
 namespace rouster {
 
 namespace {
+
+// s021 log mode (Scott: "the main window grows beyond the screen"): from the
+// page shown, follow the child that asks for the most room in one direction,
+// down to a leaf -- the chain says what sets the window's minimum. A Label
+// names its text so the log says which line it is.
+std::string widest(Gtk::Widget& top, Gtk::Orientation o) {
+    std::string chain;
+    Gtk::Widget* w = &top;
+    for (int depth = 0; w && depth < 40; ++depth) {
+        int mn = 0, nat = 0, b1 = 0, b2 = 0;
+        w->measure(o, -1, mn, nat, b1, b2);
+        chain += (chain.empty() ? "" : " > ") + std::string(G_OBJECT_TYPE_NAME(w->gobj())) + " " + std::to_string(mn);
+        if (auto* l = dynamic_cast<Gtk::Label*>(w)) chain += " \"" + l->get_text().substr(0, 160) + "\"";
+        Gtk::Widget* next = nullptr;
+        int best = -1;
+        for (auto* c = w->get_first_child(); c; c = c->get_next_sibling()) {
+            if (!c->get_visible()) continue;   // hidden stack pages count: a Stack sizes to all of them
+            int cm = 0, cn = 0;
+            c->measure(o, -1, cm, cn, b1, b2);
+            if (cm > best) { best = cm; next = c; }
+        }
+        w = next;
+    }
+    return chain;
+}
 Gtk::Label* label(const std::string& text, const char* css, float x = 0.5f) {
     auto l = Gtk::make_managed<Gtk::Label>(text);
     if (css) l->add_css_class(css);
@@ -38,6 +63,29 @@ Gtk::Image* hero(const char* icon, int px) {
 void Shell::build_shell() {  // zone: window + header + body
     set_title("Rouster");
     set_default_size(980, 660);
+    // s021 log mode: every time the window's size changes, log it, its minimum,
+    // the page shown, and the widest / tallest thing on that page.
+    signal_realize().connect([this] {
+        if (auto s = get_surface())
+            s->signal_layout().connect([this](int w, int h) {
+                if (w == m_logged_w && h == m_logged_h) return;
+                m_logged_w = w;
+                m_logged_h = h;
+                auto lg = log::get(log::Area::Shell);
+                if (!lg) return;
+                int mw = 0, nw = 0, mh = 0, nh = 0, b1 = 0, b2 = 0;
+                measure(Gtk::Orientation::HORIZONTAL, -1, mw, nw, b1, b2);
+                measure(Gtk::Orientation::VERTICAL, w, mh, nh, b1, b2);
+                std::string page = m_stack.get_visible_child_name();
+                if (page == "dev") page += "/" + m_dv_states.get_visible_child_name();
+                lg->info("window {}x{} (min {}x{}) on {}", w, h, mw, mh, page);
+                {
+                    auto* v = &m_stack;
+                    lg->info("  widest: {}", widest(*v, Gtk::Orientation::HORIZONTAL));
+                    lg->info("  tallest: {}", widest(*v, Gtk::Orientation::VERTICAL));
+                }
+            });
+    });
 
     auto header = Gtk::make_managed<Gtk::HeaderBar>();
     m_logo_button.set_icon_name("rouster-logo-symbolic");

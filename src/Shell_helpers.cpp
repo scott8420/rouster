@@ -137,6 +137,15 @@ Gtk::Label* text(const std::string& s, const char* css, float x = 0.0f) {
     l->set_xalign(x);
     return l;
 }
+// s021b: a line that may hold paths. It wraps, and breaks inside a word that
+// can't fit -- an unwrapped one set the window's minimum to its full length
+// (Sweep's "kept whole" line pushed the window past the screen).
+Gtk::Label* para(const std::string& s, const char* css) {
+    auto l = text(s, css);
+    l->set_wrap(true);
+    l->set_wrap_mode(Pango::WrapMode::WORD_CHAR);
+    return l;
+}
 }  // namespace
 
 void Shell::paint_report() {  // helper: headline + one card per kind
@@ -533,7 +542,7 @@ void Shell::paint_sweep() {  // helper: groups, rows with checks, the Trash line
         if (kw.size() > 4) foot += ", …";
         foot += ". ";
     }
-    if (!foot.empty()) m_sw_list.append(*text(foot, "dim"));
+    if (!foot.empty()) m_sw_list.append(*para(foot, "dim"));
     sweep_gate();
 }
 
@@ -1116,7 +1125,7 @@ void Shell::paint_profile_restore() {  // helper: the restore preview -- files b
     if (same) foot += with_commas(same) + (same == 1 ? " file is" : " files are") + " the same as now. ";
     if (prot) foot += with_commas(prot) + " in a protected folder (never written -- see below). ";
     if (blocked) foot += with_commas(blocked) + " blocked (a folder or link is where the file would go). ";
-    if (!foot.empty()) card->append(*text(foot, "dim"));
+    if (!foot.empty()) card->append(*para(foot, "dim"));
     m_pr_rs_list.append(*card);
 
     // A line to run yourself, with its Copy (s012c: no hyphens, word breaks first).
@@ -1459,7 +1468,7 @@ void Shell::paint_dev() {  // helper: s020c -- ready (one checkbox) or not (one 
     std::string foot;
     if (m_dv_shown.cancelled) foot += "Stopped early -- the list is partial. ";
     if (m_dv_shown.errors) foot += with_commas(m_dv_shown.errors) + " folders could not be read. ";
-    if (!foot.empty()) m_dv_list.append(*text(foot, "dim"));
+    if (!foot.empty()) m_dv_list.append(*para(foot, "dim"));
     dev_gate();
 }
 
