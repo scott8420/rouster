@@ -2,6 +2,7 @@
 # Rouster install.
 #
 #   ./install.sh                 install to ~/.local (no sudo)
+#   ./install.sh --release   build an optimised copy in build-release/, install that
 #   ./install.sh --system        install to /usr/local (sudo)
 #   ./install.sh --prefix DIR    install to DIR
 #   ./install.sh --build         run ./build.sh first
@@ -16,6 +17,16 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# --release (see above) may go anywhere on the line: note it, drop it from the
+# options the rest of this script reads.
+RELEASE=0
+BUILD_TREE=build
+rel_args=()
+for a in "$@"; do
+    if [ "$a" = --release ]; then RELEASE=1; BUILD_TREE=build-release; else rel_args+=("$a"); fi
+done
+set -- ${rel_args[@]+"${rel_args[@]}"}
+
 APP=rouster
 APP_ID=io.github.scott8420.Rouster
 PREFIX="$HOME/.local"
@@ -28,13 +39,17 @@ while [[ $# -gt 0 ]]; do
         --prefix) shift; PREFIX="${1:?--prefix needs a directory}" ;;
         --build)  DO_BUILD=1 ;;
         --helper) DO_HELPER=1 ;;
-        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
         *) echo "install.sh: unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
 
-[[ $DO_BUILD -eq 1 ]] && ./build.sh
+if [ "$RELEASE" = 1 ]; then
+    BUILD_DIR=build-release BUILD_TYPE=Release ./build.sh   # it fetches latch too
+else
+    [[ $DO_BUILD -eq 1 ]] && ./build.sh
+fi
 
 # -- The root helper (s013): fixed paths, because the polkit action names the
 # program by its exact path. Owned by root, 0755; its own manifest.
@@ -42,11 +57,11 @@ if [[ $DO_HELPER -eq 1 ]]; then
     HELPER=/usr/local/libexec/rouster/rouster-helper
     POLICY=/usr/share/polkit-1/actions/$APP_ID.policy
     HMANIFEST=/usr/local/share/rouster/helper-manifest.txt
-    if [[ ! -x build/rouster-helper ]]; then
-        echo "install.sh: build/rouster-helper not found -- run ./build.sh (or pass --build)" >&2
+    if [[ ! -x $BUILD_TREE/rouster-helper ]]; then
+        echo "install.sh: $BUILD_TREE/rouster-helper not found -- run ./build.sh (or pass --build)" >&2
         exit 1
     fi
-    sudo install -D -o root -g root -m 755 build/rouster-helper "$HELPER"
+    sudo install -D -o root -g root -m 755 $BUILD_TREE/rouster-helper "$HELPER"
     sudo install -D -o root -g root -m 644 "data/$APP_ID.policy" "$POLICY"
     hm_tmp="$(mktemp)"
     printf '%s\n' "$HELPER" "$POLICY" "$HMANIFEST" > "$hm_tmp"
@@ -56,10 +71,10 @@ if [[ $DO_HELPER -eq 1 ]]; then
     echo "  $HELPER"
     echo "  $POLICY"
     # --helper alone: the app is not reinstalled.
-    [[ -x build/$APP && -f "$PREFIX/share/$APP/install-manifest.txt" ]] || exit 0
+    [[ -x $BUILD_TREE/$APP && -f "$PREFIX/share/$APP/install-manifest.txt" ]] || exit 0
 fi
-if [[ ! -x build/$APP ]]; then
-    echo "install.sh: build/$APP not found -- run ./build.sh (or pass --build)" >&2
+if [[ ! -x $BUILD_TREE/$APP ]]; then
+    echo "install.sh: $BUILD_TREE/$APP not found -- run ./build.sh (or pass --build)" >&2
     exit 1
 fi
 
@@ -84,7 +99,7 @@ tmp_desktop="$(mktemp)"
 trap 'rm -f "$tmp_desktop"' EXIT
 sed "s|@BINDIR@|$BINDIR|g" "data/$APP_ID.desktop.in" > "$tmp_desktop"
 
-put "build/$APP"                                       "$BINDIR/$APP"                                         755
+put "$BUILD_TREE/$APP"                                       "$BINDIR/$APP"                                         755
 put "$tmp_desktop"                                     "$APPDIR/$APP_ID.desktop"                              644
 put "data/$APP_ID.svg"                                 "$ICONDIR/scalable/apps/$APP_ID.svg"                   644
 put "resources/icons/scalable/apps/$APP-logo-symbolic.svg" "$ICONDIR/symbolic/apps/$APP_ID-symbolic.svg"      644

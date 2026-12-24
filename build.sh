@@ -87,8 +87,13 @@ fi
 # ──────────────────────────────────────────────────────────────────────────────
 
 
+# install.sh --release sets these; on its own this builds build/ as always.
+BUILD_DIR="${BUILD_DIR:-build}"
+type=()
+if [[ -n "${BUILD_TYPE:-}" ]]; then type=(-DCMAKE_BUILD_TYPE="$BUILD_TYPE"); fi
+
 gen=()
-if [[ ! -f build/CMakeCache.txt ]] && command -v ninja >/dev/null 2>&1; then
+if [[ ! -f "$BUILD_DIR/CMakeCache.txt" ]] && command -v ninja >/dev/null 2>&1; then
     gen=(-G Ninja)
 fi
 launcher=()
@@ -134,8 +139,8 @@ else
     echo "latch: $latch_dir isn't a git clone -- not pulled"
 fi
 
-cmake -B build "${gen[@]}" "${latch_def[@]}" "${launcher[@]}" "${linker[@]}"
-cmake --build build --target rouster rouster_selftest rouster-helper -j"$(nproc)"
+cmake -B "$BUILD_DIR" "${type[@]}" "${gen[@]}" "${latch_def[@]}" "${launcher[@]}" "${linker[@]}"
+cmake --build "$BUILD_DIR" --target rouster rouster_selftest rouster-helper -j"$(nproc)"
 echo ""
-echo "Built: ./build/rouster, ./build/rouster_selftest, ./build/rouster-helper"
-echo "Smoke: ./build/rouster_selftest"
+echo "Built: ./$BUILD_DIR/rouster, ./$BUILD_DIR/rouster_selftest, ./$BUILD_DIR/rouster-helper"
+echo "Smoke: ./$BUILD_DIR/rouster_selftest"
